@@ -1,8 +1,8 @@
 """
 main.py - 글로벌 단축키 화면 테두리 점등 & 사운드 타이머 프로그램 진입점
-- 관리자 권한(UAC) 자동 점검 및 승인 (메이플스토리 UIPI 권한 장벽 해결)
+- 관리자 권한(UAC) 자동 점검 및 승인
 - Win32 GetAsyncKeyState 기반 무간섭 키 감지
-- High DPI 완벽 대응, 테두리 점등, 사운드 알림 및 메이플스토리 인게임 타이머 오버레이
+- High DPI 완벽 대응, 테두리 점등, 사운드 알림 및 순수 OS 모니터 타이머 오버레이
 """
 
 import sys
@@ -68,7 +68,7 @@ from PyQt6.QtGui import QIcon
 
 from config import ConfigManager
 from sound_manager import SoundManager
-from overlay import MultiScreenOverlayManager, TimerOverlayWindow, DesktopTimerOverlayWindow
+from overlay import MultiScreenOverlayManager, DesktopTimerOverlayWindow
 from hotkey_manager import ReadOnlyHotkeyManager
 from timer_engine import TimerEngine
 from gui import MainWindow
@@ -91,8 +91,7 @@ def main():
     config_mgr = ConfigManager()
     sound_mgr = SoundManager()
     overlay_mgr = MultiScreenOverlayManager()
-    timer_overlay = TimerOverlayWindow()
-    desktop_overlay = DesktopTimerOverlayWindow(game_overlay=timer_overlay)
+    desktop_overlay = DesktopTimerOverlayWindow()
 
     target_hotkey = config_mgr.get("hotkey", "right")
     hotkey_mgr = ReadOnlyHotkeyManager(target_hotkey=target_hotkey)
@@ -110,7 +109,6 @@ def main():
         timer_engine=timer_engine,
         sound_manager=sound_mgr,
         overlay_manager=overlay_mgr,
-        timer_overlay=timer_overlay,
         desktop_overlay=desktop_overlay,
     )
     main_window.show()
@@ -118,7 +116,6 @@ def main():
     def on_app_exit():
         hotkey_mgr.stop_hook()
         overlay_mgr.stop_all()
-        timer_overlay.stop()
         desktop_overlay.stop()
 
     app.aboutToQuit.connect(on_app_exit)

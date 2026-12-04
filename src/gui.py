@@ -277,6 +277,10 @@ class OverlayPositionPreviewWidget(QWidget):
         self._sample_text = text
         self.update()
 
+    def set_compact(self, compact: bool):
+        self._compact = bool(compact)
+        self.update()
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -342,7 +346,6 @@ class MainWindow(QMainWindow):
         timer_engine,
         sound_manager,
         overlay_manager,
-        timer_overlay=None,
         desktop_overlay=None,
     ):
         super().__init__()
@@ -351,7 +354,6 @@ class MainWindow(QMainWindow):
         self.timer = timer_engine
         self.sound = sound_manager
         self.overlay = overlay_manager
-        self.timer_overlay = timer_overlay
         self.desktop_overlay = desktop_overlay
 
         self.setWindowTitle("MapleTimer - 글로벌 단축키 화면 테두리 & 사운드 타이머")
@@ -422,7 +424,7 @@ class MainWindow(QMainWindow):
 
         tabs = QTabWidget()
         tabs.addTab(self._build_tab_hotkey_timer(), "⏱️ 단축키 & 타이머")
-        tabs.addTab(self._build_tab_timer_overlay(), "🖥️ 오버레이 설정")
+        tabs.addTab(self._build_tab_desktop_overlay(), "🖥️ 모니터 오버레이")
         tabs.addTab(self._build_tab_border(), "✨ 테두리 점등")
         tabs.addTab(self._build_tab_sound(), "🔊 사운드 알림")
         main_layout.addWidget(tabs)
@@ -518,87 +520,42 @@ class MainWindow(QMainWindow):
         layout.addStretch()
         return widget
 
-    def _build_tab_timer_overlay(self) -> QWidget:
+    def _build_tab_desktop_overlay(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(12)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(14)
 
-        # ── 1. 메이플스토리 화면 내 오버레이 ──
-        grp_game = QGroupBox("1. 메이플스토리 화면 내 오버레이 (다른 창에 가려지면 자동 숨김)")
-        grp_game_layout = QVBoxLayout(grp_game)
-        grp_game_layout.setSpacing(10)
-
-        self.chk_timer_overlay_enabled = QCheckBox("메이플스토리 화면 내 남은 시간 오버레이 표시")
-        self.chk_timer_overlay_enabled.setStyleSheet("font-size: 13px; font-weight: bold; color: #38bdf8;")
-        grp_game_layout.addWidget(self.chk_timer_overlay_enabled)
-
-        self.chk_timer_overlay_only_running = QCheckBox("타이머 작동 중일 때만 표시 (대기 시 숨김)")
-        grp_game_layout.addWidget(self.chk_timer_overlay_only_running)
-
-        edge_row = QHBoxLayout()
-        lbl_edge = QLabel("화면 변:")
-        lbl_edge.setFixedWidth(68)
-        lbl_edge.setStyleSheet("font-weight: 600;")
-        edge_row.addWidget(lbl_edge)
-
-        self.radio_edge_top = QRadioButton("상단")
-        self.radio_edge_bottom = QRadioButton("하단")
-        self.radio_edge_left = QRadioButton("좌측")
-        self.radio_edge_right = QRadioButton("우측")
-
-        self.overlay_edge_group = QButtonGroup(self)
-        for rb in (self.radio_edge_top, self.radio_edge_bottom, self.radio_edge_left, self.radio_edge_right):
-            self.overlay_edge_group.addButton(rb)
-            edge_row.addWidget(rb)
-        edge_row.addStretch()
-        grp_game_layout.addLayout(edge_row)
-
-        align_row = QHBoxLayout()
-        lbl_align = QLabel("세부 정렬:")
-        lbl_align.setFixedWidth(68)
-        lbl_align.setStyleSheet("font-weight: 600;")
-        align_row.addWidget(lbl_align)
-
-        self.radio_align_left = QRadioButton("좌측")
-        self.radio_align_center = QRadioButton("중앙")
-        self.radio_align_right = QRadioButton("우측")
-
-        self.overlay_align_group = QButtonGroup(self)
-        for rb in (self.radio_align_left, self.radio_align_center, self.radio_align_right):
-            self.overlay_align_group.addButton(rb)
-            align_row.addWidget(rb)
-        align_row.addStretch()
-        grp_game_layout.addLayout(align_row)
-
-        self.overlay_pos_preview = OverlayPositionPreviewWidget("MapleStory 화면", compact=False)
-        grp_game_layout.addWidget(self.overlay_pos_preview)
-
-        game_footer_row = QHBoxLayout()
-        self.lbl_game_status = QLabel("● 메이플스토리 미실행 (게임 실행 시 자동 표시)")
-        self.lbl_game_status.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600;")
-        self.btn_preview_timer_overlay = QPushButton("👁️ 인게임 미리보기 (3초)")
-        game_footer_row.addWidget(self.lbl_game_status, 1)
-        game_footer_row.addWidget(self.btn_preview_timer_overlay)
-        grp_game_layout.addLayout(game_footer_row)
-
-        layout.addWidget(grp_game)
-
-        # ── 2. 윈도우 화면 미니 오버레이 ──
-        grp_desktop = QGroupBox("2. 윈도우 화면 미니 오버레이 (작은 크기 · 기본: 상단 중앙)")
-        grp_desktop_layout = QVBoxLayout(grp_desktop)
-        grp_desktop_layout.setSpacing(10)
-
-        self.chk_desktop_overlay_enabled = QCheckBox("윈도우 화면 구석/변에 미니 타이머 오버레이 표시 (항시 동시 작동)")
-        self.chk_desktop_overlay_enabled.setStyleSheet("font-size: 13px; font-weight: bold; color: #38bdf8;")
-        grp_desktop_layout.addWidget(self.chk_desktop_overlay_enabled)
+        self.chk_desktop_overlay_enabled = QCheckBox("윈도우 모니터 화면에 남은 시간 오버레이 표시")
+        self.chk_desktop_overlay_enabled.setStyleSheet("font-size: 14px; font-weight: bold; color: #38bdf8;")
+        layout.addWidget(self.chk_desktop_overlay_enabled)
 
         self.chk_desktop_only_running = QCheckBox("타이머 작동 중일 때만 표시 (대기 시 숨김)")
-        grp_desktop_layout.addWidget(self.chk_desktop_only_running)
+        layout.addWidget(self.chk_desktop_only_running)
+
+        grp_desktop = QGroupBox("모니터 오버레이 위치 및 크기 설정 (해상도 자동 비율 조정)")
+        grp_desktop_layout = QVBoxLayout(grp_desktop)
+        grp_desktop_layout.setSpacing(12)
+
+        size_row = QHBoxLayout()
+        lbl_size = QLabel("크기:")
+        lbl_size.setFixedWidth(72)
+        lbl_size.setStyleSheet("font-weight: 600;")
+        size_row.addWidget(lbl_size)
+
+        self.radio_desktop_size_mini = QRadioButton("미니 (작게 - 기본)")
+        self.radio_desktop_size_normal = QRadioButton("기본 (보통)")
+        self.desktop_size_group = QButtonGroup(self)
+        self.desktop_size_group.addButton(self.radio_desktop_size_mini)
+        self.desktop_size_group.addButton(self.radio_desktop_size_normal)
+        size_row.addWidget(self.radio_desktop_size_mini)
+        size_row.addWidget(self.radio_desktop_size_normal)
+        size_row.addStretch()
+        grp_desktop_layout.addLayout(size_row)
 
         d_edge_row = QHBoxLayout()
         lbl_d_edge = QLabel("화면 변:")
-        lbl_d_edge.setFixedWidth(68)
+        lbl_d_edge.setFixedWidth(72)
         lbl_d_edge.setStyleSheet("font-weight: 600;")
         d_edge_row.addWidget(lbl_d_edge)
 
@@ -621,7 +578,7 @@ class MainWindow(QMainWindow):
 
         d_align_row = QHBoxLayout()
         lbl_d_align = QLabel("세부 정렬:")
-        lbl_d_align.setFixedWidth(68)
+        lbl_d_align.setFixedWidth(72)
         lbl_d_align.setStyleSheet("font-weight: 600;")
         d_align_row.addWidget(lbl_d_align)
 
@@ -640,22 +597,22 @@ class MainWindow(QMainWindow):
         d_align_row.addStretch()
         grp_desktop_layout.addLayout(d_align_row)
 
-        self.desktop_pos_preview = OverlayPositionPreviewWidget("Windows 화면 (미니)", compact=True)
+        self.desktop_pos_preview = OverlayPositionPreviewWidget("Windows 모니터 화면", compact=True)
         grp_desktop_layout.addWidget(self.desktop_pos_preview)
 
-        self.btn_preview_desktop_overlay = QPushButton("👁️ 윈도우 미니 오버레이 미리보기 (3초)")
-        grp_desktop_layout.addWidget(self.btn_preview_desktop_overlay)
-
-        layout.addWidget(grp_desktop)
-
         lbl_hint = QLabel(
-            "※ 두 오버레이 모두 기본 위치는 '상단 중앙'이며 해상도 변경에 맞춰 비율이 자동 조정됩니다.<br>"
-            "   좌측/우측 변 선택 시 좌측=상단, 우측=하단으로 배치됩니다."
+            "※ 게임 프로세스·메모리·창 핸들에 일절 접근하지 않는 순수 OS 모니터 오버레이입니다.<br>"
+            "   기본 위치는 '상단 중앙'이며, 모니터 해상도 변경 시 비율이 자동 조정됩니다.<br>"
+            "   (좌측/우측 변 선택 시 좌측=상단, 우측=하단으로 배치됩니다)"
         )
         lbl_hint.setWordWrap(True)
         lbl_hint.setStyleSheet("color: #94a3b8; font-size: 12px; line-height: 1.4;")
-        layout.addWidget(lbl_hint)
+        grp_desktop_layout.addWidget(lbl_hint)
 
+        layout.addWidget(grp_desktop)
+
+        self.btn_preview_desktop_overlay = QPushButton("👁️ 오버레이 위치 미리보기 (3초)")
+        layout.addWidget(self.btn_preview_desktop_overlay)
         layout.addStretch()
         return widget
 
@@ -834,8 +791,6 @@ class MainWindow(QMainWindow):
     def _quit_app(self):
         self.hk.stop_hook()
         self.overlay.stop_all()
-        if self.timer_overlay:
-            self.timer_overlay.stop()
         if self.desktop_overlay:
             self.desktop_overlay.stop()
         self.tray_icon.hide()
@@ -859,33 +814,12 @@ class MainWindow(QMainWindow):
         self.radio_overlap_restart.toggled.connect(self._on_overlap_changed)
         self.radio_overlap_ignore.toggled.connect(self._on_overlap_changed)
 
-        # 인게임 타이머 오버레이 연결
-        self.chk_timer_overlay_enabled.toggled.connect(self._on_timer_overlay_setting_changed)
-        self.chk_timer_overlay_only_running.toggled.connect(self._on_timer_overlay_setting_changed)
-        for rb in (
-            self.radio_edge_top,
-            self.radio_edge_bottom,
-            self.radio_edge_left,
-            self.radio_edge_right,
-            self.radio_align_left,
-            self.radio_align_center,
-            self.radio_align_right,
-        ):
-            rb.toggled.connect(self._on_timer_overlay_setting_changed)
-        self.btn_preview_timer_overlay.clicked.connect(self._preview_timer_overlay)
-        if self.timer_overlay:
-            self.timer_overlay.game_status_changed.connect(self._on_game_status_changed)
-            if self.timer_overlay._last_game_detected is not None:
-                self._on_game_status_changed(
-                    bool(self.timer_overlay._last_game_detected),
-                    self.timer_overlay._last_game_res[0],
-                    self.timer_overlay._last_game_res[1],
-                )
-
-        # 윈도우 화면 미니 오버레이 연결
+        # 윈도우 모니터 오버레이 연결
         self.chk_desktop_overlay_enabled.toggled.connect(self._on_desktop_overlay_setting_changed)
         self.chk_desktop_only_running.toggled.connect(self._on_desktop_overlay_setting_changed)
         for rb in (
+            self.radio_desktop_size_mini,
+            self.radio_desktop_size_normal,
             self.radio_desktop_edge_top,
             self.radio_desktop_edge_bottom,
             self.radio_desktop_edge_left,
@@ -908,22 +842,6 @@ class MainWindow(QMainWindow):
         self.btn_test_all.clicked.connect(self._test_all_effects)
         self.btn_save_config.clicked.connect(self._save_config_from_ui)
 
-    def _get_selected_overlay_edge(self) -> str:
-        if self.radio_edge_bottom.isChecked():
-            return "bottom"
-        if self.radio_edge_left.isChecked():
-            return "left"
-        if self.radio_edge_right.isChecked():
-            return "right"
-        return "top"
-
-    def _get_selected_overlay_align(self) -> str:
-        if self.radio_align_left.isChecked():
-            return "left"
-        if self.radio_align_right.isChecked():
-            return "right"
-        return "center"
-
     def _get_selected_desktop_edge(self) -> str:
         if self.radio_desktop_edge_bottom.isChecked():
             return "bottom"
@@ -940,6 +858,9 @@ class MainWindow(QMainWindow):
             return "right"
         return "center"
 
+    def _get_selected_desktop_size(self) -> str:
+        return "normal" if self.radio_desktop_size_normal.isChecked() else "mini"
+
     def _update_align_labels(self, edge: str, rb_left, rb_center, rb_right):
         if edge in ("left", "right"):
             rb_left.setText("좌측 (상단)")
@@ -950,30 +871,12 @@ class MainWindow(QMainWindow):
             rb_center.setText("중앙")
             rb_right.setText("우측")
 
-    def _apply_timer_overlay_settings(self, save: bool = False):
-        enabled = self.chk_timer_overlay_enabled.isChecked()
-        only_running = self.chk_timer_overlay_only_running.isChecked()
-        edge = self._get_selected_overlay_edge()
-        align = self._get_selected_overlay_align()
-
-        self._update_align_labels(edge, self.radio_align_left, self.radio_align_center, self.radio_align_right)
-        self.overlay_pos_preview.set_position(edge, align)
-
-        if self.timer_overlay:
-            self.timer_overlay.configure(enabled, edge, align, only_running)
-
-        if save:
-            self.cfg.set("timer_overlay_enabled", enabled)
-            self.cfg.set("timer_overlay_edge", edge)
-            self.cfg.set("timer_overlay_align", align)
-            self.cfg.set("timer_overlay_only_running", only_running)
-            self.cfg.save()
-
     def _apply_desktop_overlay_settings(self, save: bool = False):
         enabled = self.chk_desktop_overlay_enabled.isChecked()
         only_running = self.chk_desktop_only_running.isChecked()
         edge = self._get_selected_desktop_edge()
         align = self._get_selected_desktop_align()
+        size_mode = self._get_selected_desktop_size()
 
         self._update_align_labels(
             edge,
@@ -981,21 +884,21 @@ class MainWindow(QMainWindow):
             self.radio_desktop_align_center,
             self.radio_desktop_align_right,
         )
+        self.desktop_pos_preview.set_compact(size_mode == "mini")
         self.desktop_pos_preview.set_position(edge, align)
 
         if self.desktop_overlay:
-            self.desktop_overlay.configure(enabled, edge, align, only_running)
+            self.desktop_overlay.configure(enabled, edge, align, size_mode, only_running)
 
         if save:
             self.cfg.set("desktop_overlay_enabled", enabled)
             self.cfg.set("desktop_overlay_edge", edge)
             self.cfg.set("desktop_overlay_align", align)
+            self.cfg.set("desktop_overlay_size", size_mode)
             self.cfg.set("desktop_overlay_only_running", only_running)
             self.cfg.save()
 
     def _sync_overlays_timer_state(self, remaining: float, progress: float, state: str):
-        if self.timer_overlay:
-            self.timer_overlay.set_timer_state(remaining, progress, state)
         if self.desktop_overlay:
             self.desktop_overlay.set_timer_state(remaining, progress, state)
 
@@ -1015,33 +918,15 @@ class MainWindow(QMainWindow):
             self.radio_overlap_restart.setChecked(True)
         self.timer.set_overlap_action(overlap)
 
-        # 인게임 타이머 오버레이 설정 로드 (기본: 활성화, 상단 중앙)
-        self.chk_timer_overlay_enabled.setChecked(bool(self.cfg.get("timer_overlay_enabled", True)))
-        self.chk_timer_overlay_only_running.setChecked(bool(self.cfg.get("timer_overlay_only_running", False)))
-
-        edge = self.cfg.get("timer_overlay_edge", "top")
-        if edge == "bottom":
-            self.radio_edge_bottom.setChecked(True)
-        elif edge == "left":
-            self.radio_edge_left.setChecked(True)
-        elif edge == "right":
-            self.radio_edge_right.setChecked(True)
-        else:
-            self.radio_edge_top.setChecked(True)
-
-        align = self.cfg.get("timer_overlay_align", "center")
-        if align == "left":
-            self.radio_align_left.setChecked(True)
-        elif align == "right":
-            self.radio_align_right.setChecked(True)
-        else:
-            self.radio_align_center.setChecked(True)
-
-        self._apply_timer_overlay_settings(save=False)
-
-        # 윈도우 화면 미니 오버레이 설정 로드 (기본: 활성화, 상단 중앙, 인게임과 항시 동시 작동)
+        # 윈도우 모니터 오버레이 설정 로드 (기본: 활성화, 상단 중앙, 미니 크기)
         self.chk_desktop_overlay_enabled.setChecked(bool(self.cfg.get("desktop_overlay_enabled", True)))
         self.chk_desktop_only_running.setChecked(bool(self.cfg.get("desktop_overlay_only_running", False)))
+
+        d_size = self.cfg.get("desktop_overlay_size", "mini")
+        if d_size == "normal":
+            self.radio_desktop_size_normal.setChecked(True)
+        else:
+            self.radio_desktop_size_mini.setChecked(True)
 
         d_edge = self.cfg.get("desktop_overlay_edge", "top")
         if d_edge == "bottom":
@@ -1085,7 +970,6 @@ class MainWindow(QMainWindow):
 
         initial_text = f"{sec:04.1f}s"
         self.lbl_countdown.setText(initial_text)
-        self.overlay_pos_preview.set_sample_text(initial_text)
         self.desktop_pos_preview.set_sample_text(initial_text)
         self._sync_overlays_timer_state(sec, 0.0, "idle")
 
@@ -1094,14 +978,10 @@ class MainWindow(QMainWindow):
         self.cfg.set("timer_seconds", self.spin_timer_seconds.value())
         self.cfg.set("overlap_action", "ignore" if self.radio_overlap_ignore.isChecked() else "restart")
 
-        self.cfg.set("timer_overlay_enabled", self.chk_timer_overlay_enabled.isChecked())
-        self.cfg.set("timer_overlay_edge", self._get_selected_overlay_edge())
-        self.cfg.set("timer_overlay_align", self._get_selected_overlay_align())
-        self.cfg.set("timer_overlay_only_running", self.chk_timer_overlay_only_running.isChecked())
-
         self.cfg.set("desktop_overlay_enabled", self.chk_desktop_overlay_enabled.isChecked())
         self.cfg.set("desktop_overlay_edge", self._get_selected_desktop_edge())
         self.cfg.set("desktop_overlay_align", self._get_selected_desktop_align())
+        self.cfg.set("desktop_overlay_size", self._get_selected_desktop_size())
         self.cfg.set("desktop_overlay_only_running", self.chk_desktop_only_running.isChecked())
 
         self.cfg.set("border_enabled", self.chk_border_enabled.isChecked())
@@ -1147,7 +1027,6 @@ class MainWindow(QMainWindow):
         if not self.timer.is_running:
             text = f"{val:04.1f}s"
             self.lbl_countdown.setText(text)
-            self.overlay_pos_preview.set_sample_text(text)
             self.desktop_pos_preview.set_sample_text(text)
             self._sync_overlays_timer_state(val, 0.0, "idle")
         self.cfg.set("timer_seconds", val)
@@ -1159,24 +1038,8 @@ class MainWindow(QMainWindow):
         self.cfg.set("overlap_action", action)
         self.cfg.save()
 
-    def _on_timer_overlay_setting_changed(self):
-        self._apply_timer_overlay_settings(save=True)
-
     def _on_desktop_overlay_setting_changed(self):
         self._apply_desktop_overlay_settings(save=True)
-
-    @pyqtSlot(bool, int, int)
-    def _on_game_status_changed(self, detected: bool, width: int, height: int):
-        if detected:
-            self.lbl_game_status.setText(f"● 메이플스토리 창 감지됨 ({width}×{height} - 자동 비율 적용 중)")
-            self.lbl_game_status.setStyleSheet("color: #10b981; font-size: 12px; font-weight: 600;")
-        else:
-            self.lbl_game_status.setText("● 메이플스토리 미실행 (게임 실행 시 화면 내 자동 표시)")
-            self.lbl_game_status.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600;")
-
-    def _preview_timer_overlay(self):
-        if self.timer_overlay:
-            self.timer_overlay.start_preview(3000)
 
     def _preview_desktop_overlay(self):
         if self.desktop_overlay:

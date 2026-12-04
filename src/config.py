@@ -26,16 +26,11 @@ DEFAULT_CONFIG = {
     "custom_sound_path": "",
     "volume": 80,
 
-    # 메이플스토리 인게임 타이머 오버레이
-    "timer_overlay_enabled": True,
-    "timer_overlay_edge": "top",
-    "timer_overlay_align": "center",
-    "timer_overlay_only_running": False,
-
-    # 윈도우 화면 미니 타이머 오버레이
+    # 윈도우 모니터 화면 타이머 오버레이 (순수 OS 화면 기준, 게임 프로세스/창 미접근)
     "desktop_overlay_enabled": True,
     "desktop_overlay_edge": "top",
     "desktop_overlay_align": "center",
+    "desktop_overlay_size": "mini",
     "desktop_overlay_only_running": False,
 }
 
