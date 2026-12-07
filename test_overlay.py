@@ -9,7 +9,9 @@ from config import ConfigManager, DEFAULT_CONFIG
 from overlay import (
     compute_overlay_scale,
     compute_overlay_position,
+    select_target_screens,
     DesktopTimerOverlayWindow,
+    MultiScreenDesktopOverlayManager,
     MultiScreenOverlayManager,
 )
 from timer_engine import TimerEngine
@@ -81,6 +83,19 @@ def run_tests():
     assert DEFAULT_CONFIG["desktop_overlay_edge"] == "top"
     assert DEFAULT_CONFIG["desktop_overlay_align"] == "center"
     assert DEFAULT_CONFIG["desktop_overlay_size"] == "mini"
+    assert DEFAULT_CONFIG["desktop_overlay_monitors"] == "primary"
+
+    # 2b. Verify multi-monitor target selection logic
+    fake_screens = ["M1", "M2", "M3"]
+    assert select_target_screens(fake_screens, "M1", "all") == ["M1", "M2", "M3"]
+    assert select_target_screens(fake_screens, "M1", "primary") == ["M1"]
+    assert select_target_screens(fake_screens, "M1", "secondary") == ["M2", "M3"]
+    assert select_target_screens(fake_screens, "M1", "screen:0") == ["M1"]
+    assert select_target_screens(fake_screens, "M1", "screen:1") == ["M2"]
+    assert select_target_screens(fake_screens, "M1", "screen:2") == ["M3"]
+    assert select_target_screens(fake_screens, "M1", "screen:99") == ["M1"]
+    assert select_target_screens(["M1"], "M1", "secondary") == []
+    print("Multi-monitor selection tests passed!")
 
     # 3. Verify scaling across resolutions and sizes
     for w, h in [(800, 600), (1366, 768), (1920, 1080), (2560, 1440), (3840, 2160)]:
@@ -98,7 +113,7 @@ def run_tests():
         cfg = ConfigManager(os.path.join(td, "test_config.json"))
         snd = SoundManager()
         ov_mgr = MultiScreenOverlayManager()
-        desk_ov = DesktopTimerOverlayWindow()
+        desk_ov = MultiScreenDesktopOverlayManager()
         hk = ReadOnlyHotkeyManager(target_hotkey="right")
         te = TimerEngine(duration_seconds=15.0, overlap_action="restart")
         win = MainWindow(cfg, hk, te, snd, ov_mgr, desk_ov)
@@ -107,12 +122,30 @@ def run_tests():
         assert win.radio_desktop_edge_top.isChecked() is True
         assert win.radio_desktop_align_center.isChecked() is True
         assert win.radio_desktop_size_mini.isChecked() is True
+        assert win._get_selected_desktop_monitors() == "primary"
+
+        # Switch target monitor modes via combo
+        idx_all = win.combo_desktop_monitors.findData("all")
+        assert idx_all >= 0
+        win.combo_desktop_monitors.setCurrentIndex(idx_all)
+        assert win.cfg.get("desktop_overlay_monitors") == "all"
+
+        idx_sub = win.combo_desktop_monitors.findData("secondary")
+        assert idx_sub >= 0
+        win.combo_desktop_monitors.setCurrentIndex(idx_sub)
+        assert win.cfg.get("desktop_overlay_monitors") == "secondary"
+
+        idx_s0 = win.combo_desktop_monitors.findData("screen:0")
+        assert idx_s0 >= 0
+        win.combo_desktop_monitors.setCurrentIndex(idx_s0)
+        assert win.cfg.get("desktop_overlay_monitors") == "screen:0"
 
         # Switch to normal size and verify larger box
-        m_mini = desk_ov._compute_metrics(0.62)
+        first_ov = desk_ov.overlays[0][1]
+        m_mini = first_ov._compute_metrics(0.62)
         win.radio_desktop_size_normal.setChecked(True)
         assert win.cfg.get("desktop_overlay_size") == "normal"
-        m_norm = desk_ov._compute_metrics(1.0)
+        m_norm = first_ov._compute_metrics(1.0)
         assert m_norm["box_w"] > m_mini["box_w"]
 
         # Switch edge & align
@@ -125,9 +158,9 @@ def run_tests():
 
         # Timer state sync
         te.start()
-        assert desk_ov._state == "running"
+        assert desk_ov._state == "running" and first_ov._state == "running"
         te.stop()
-        assert desk_ov._state == "stopped"
+        assert desk_ov._state == "stopped" and first_ov._state == "stopped"
 
         hk.stop_hook()
         ov_mgr.stop_all()

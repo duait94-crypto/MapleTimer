@@ -18,6 +18,33 @@ SIZE_SCALE_MAP = {
 }
 
 
+def select_target_screens(screens, primary_screen, target_mode: str):
+    """
+    모니터 선택 모드('all', 'primary', 'secondary', 'screen:<idx>')에 따라
+    오버레이를 표시할 대상 스크린 목록을 반환합니다.
+    """
+    screens = list(screens or [])
+    if not screens:
+        return []
+
+    mode = (target_mode or "primary").strip().lower()
+    if mode == "all":
+        return screens
+    if mode == "secondary":
+        return [s for s in screens if s != primary_screen]
+    if mode.startswith("screen:"):
+        try:
+            idx = int(mode.split(":", 1)[1])
+            if 0 <= idx < len(screens):
+                return [screens[idx]]
+        except Exception:
+            pass
+    # 기본값: 주 모니터
+    if primary_screen in screens:
+        return [primary_screen]
+    return [screens[0]]
+
+
 def compute_overlay_scale(logical_w: float, logical_h: float, scale_multiplier: float = 1.0) -> float:
     """
     기준 해상도 1920x1080 대비 자동 비율 계산.
@@ -251,8 +278,9 @@ class DesktopTimerOverlayWindow(QWidget):
     - 모니터 해상도 변경에 맞춰 크기와 여백을 자동 비율 조정합니다.
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, screen=None, parent=None):
         super().__init__(parent)
+        self.target_screen = screen
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -430,10 +458,10 @@ class DesktopTimerOverlayWindow(QWidget):
                 self.hide()
             return
 
-        primary = QApplication.primaryScreen()
-        if primary is None:
+        screen = self.target_screen or QApplication.primaryScreen()
+        if screen is None:
             return
-        ag = primary.availableGeometry()
+        ag = screen.availableGeometry()
         logical_rect = (float(ag.x()), float(ag.y()), float(ag.width()), float(ag.height()))
 
         lx, ly, lw, lh = logical_rect
@@ -526,3 +554,93 @@ class DesktopTimerOverlayWindow(QWidget):
             grad.setColorAt(1.0, QColor("#06b6d4"))
             painter.setBrush(grad)
             painter.drawRoundedRect(fill_rect, bar_r, bar_r)
+
+
+class MultiScreenDesktopOverlayManager:
+    """
+    모든 연결된 모니터에 대해 독립적으로 해상도 비율이 자동 조정되는
+    순수 OS 타이머 오버레이 매니저.
+    적용 모니터 모드: 'all'(모든 모니터), 'primary'(주 모니터), 'secondary'(서브 모니터), 'screen:<idx>'(개별 모니터)
+    """
+
+    def __init__(self):
+        self.overlays = []
+        self._enabled = True
+        self._edge = "top"
+        self._align = "center"
+        self._size_mode = "mini"
+        self._only_running = False
+        self._target_monitors = "primary"
+        self._remaining = 0.0
+        self._progress = 0.0
+        self._state = "idle"
+        self._init_overlays()
+
+    def _init_overlays(self):
+        for _, ov in self.overlays:
+            ov.stop()
+            ov.close()
+        self.overlays.clear()
+
+        for screen in QApplication.screens():
+            ov = DesktopTimerOverlayWindow(screen=screen)
+            self.overlays.append((screen, ov))
+
+        self._apply_all()
+
+    def refresh_screens(self):
+        self._init_overlays()
+
+    def _get_active_screens(self):
+        screens = [scr for scr, _ in self.overlays]
+        primary = QApplication.primaryScreen()
+        return set(select_target_screens(screens, primary, self._target_monitors))
+
+    def _apply_all(self):
+        active_screens = self._get_active_screens()
+        for screen, ov in self.overlays:
+            ov_enabled = self._enabled and (screen in active_screens)
+            ov.configure(
+                enabled=ov_enabled,
+                edge=self._edge,
+                align=self._align,
+                size_mode=self._size_mode,
+                only_running=self._only_running,
+            )
+            ov.set_timer_state(self._remaining, self._progress, self._state)
+
+    def configure(
+        self,
+        enabled: bool,
+        edge: str,
+        align: str,
+        size_mode: str = "mini",
+        only_running: bool = False,
+        target_monitors: str = "primary",
+    ):
+        self._enabled = bool(enabled)
+        self._edge = edge if edge in ("top", "bottom", "left", "right") else "top"
+        self._align = align if align in ("left", "center", "right") else "center"
+        self._size_mode = size_mode if size_mode in SIZE_SCALE_MAP else "mini"
+        self._only_running = bool(only_running)
+        self._target_monitors = (target_monitors or "primary").strip().lower()
+        self._apply_all()
+
+    def set_timer_state(self, remaining: float, progress: float, state: str):
+        self._remaining = max(0.0, float(remaining))
+        self._progress = max(0.0, min(1.0, float(progress)))
+        self._state = state
+        for _, ov in self.overlays:
+            ov.set_timer_state(self._remaining, self._progress, self._state)
+
+    def start_preview(self, duration_ms: int = 3000):
+        active_screens = self._get_active_screens()
+        for screen, ov in self.overlays:
+            if screen in active_screens:
+                ov.start_preview(duration_ms)
+            else:
+                ov.hide()
+
+    def stop(self):
+        for _, ov in self.overlays:
+            ov.stop()

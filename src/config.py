@@ -32,6 +32,7 @@ DEFAULT_CONFIG = {
     "desktop_overlay_align": "center",
     "desktop_overlay_size": "mini",
     "desktop_overlay_only_running": False,
+    "desktop_overlay_monitors": "primary",
 }
 
 

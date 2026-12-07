@@ -68,7 +68,7 @@ from PyQt6.QtGui import QIcon
 
 from config import ConfigManager
 from sound_manager import SoundManager
-from overlay import MultiScreenOverlayManager, DesktopTimerOverlayWindow
+from overlay import MultiScreenOverlayManager, MultiScreenDesktopOverlayManager
 from hotkey_manager import ReadOnlyHotkeyManager
 from timer_engine import TimerEngine
 from gui import MainWindow
@@ -91,7 +91,7 @@ def main():
     config_mgr = ConfigManager()
     sound_mgr = SoundManager()
     overlay_mgr = MultiScreenOverlayManager()
-    desktop_overlay = DesktopTimerOverlayWindow()
+    desktop_overlay = MultiScreenDesktopOverlayManager()
 
     target_hotkey = config_mgr.get("hotkey", "right")
     hotkey_mgr = ReadOnlyHotkeyManager(target_hotkey=target_hotkey)

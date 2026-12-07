@@ -5,6 +5,7 @@ Windows 디스플레이 배율(DPI 125%~200%) 완벽 대응
 
 import os
 from PyQt6.QtWidgets import (
+    QApplication,
     QMainWindow,
     QWidget,
     QVBoxLayout,
@@ -19,6 +20,7 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QRadioButton,
     QButtonGroup,
+    QComboBox,
     QFileDialog,
     QColorDialog,
     QProgressBar,
@@ -158,7 +160,7 @@ QPushButton#presetBtn:hover {
     border-color: #38bdf8;
 }
 
-QLineEdit, QDoubleSpinBox, QSpinBox {
+QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox {
     background-color: #12141a;
     border: 1px solid #2e364a;
     border-radius: 6px;
@@ -169,8 +171,16 @@ QLineEdit, QDoubleSpinBox, QSpinBox {
     font-weight: 500;
 }
 
-QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus {
+QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {
     border-color: #38bdf8;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #12141a;
+    color: #f8fafc;
+    border: 1px solid #38bdf8;
+    selection-background-color: #0ea5e9;
+    selection-color: #ffffff;
 }
 
 QSlider::groove:horizontal {
@@ -533,9 +543,22 @@ class MainWindow(QMainWindow):
         self.chk_desktop_only_running = QCheckBox("타이머 작동 중일 때만 표시 (대기 시 숨김)")
         layout.addWidget(self.chk_desktop_only_running)
 
-        grp_desktop = QGroupBox("모니터 오버레이 위치 및 크기 설정 (해상도 자동 비율 조정)")
+        grp_desktop = QGroupBox("모니터 오버레이 위치 · 크기 · 적용 모니터 설정 (해상도 자동 비율 조정)")
         grp_desktop_layout = QVBoxLayout(grp_desktop)
         grp_desktop_layout.setSpacing(12)
+
+        mon_row = QHBoxLayout()
+        lbl_mon = QLabel("적용 모니터:")
+        lbl_mon.setFixedWidth(72)
+        lbl_mon.setStyleSheet("font-weight: 600;")
+        mon_row.addWidget(lbl_mon)
+
+        self.combo_desktop_monitors = QComboBox()
+        self._populate_desktop_monitor_combo()
+        self.btn_refresh_monitors = QPushButton("🔄 새로고침")
+        mon_row.addWidget(self.combo_desktop_monitors, 1)
+        mon_row.addWidget(self.btn_refresh_monitors)
+        grp_desktop_layout.addLayout(mon_row)
 
         size_row = QHBoxLayout()
         lbl_size = QLabel("크기:")
@@ -817,6 +840,8 @@ class MainWindow(QMainWindow):
         # 윈도우 모니터 오버레이 연결
         self.chk_desktop_overlay_enabled.toggled.connect(self._on_desktop_overlay_setting_changed)
         self.chk_desktop_only_running.toggled.connect(self._on_desktop_overlay_setting_changed)
+        self.combo_desktop_monitors.currentIndexChanged.connect(self._on_desktop_overlay_setting_changed)
+        self.btn_refresh_monitors.clicked.connect(self._on_refresh_monitors_clicked)
         for rb in (
             self.radio_desktop_size_mini,
             self.radio_desktop_size_normal,
@@ -858,6 +883,41 @@ class MainWindow(QMainWindow):
             return "right"
         return "center"
 
+    def _populate_desktop_monitor_combo(self, selected_key: str = None):
+        self.combo_desktop_monitors.blockSignals(True)
+        self.combo_desktop_monitors.clear()
+        self.combo_desktop_monitors.addItem("모든 모니터 (All)", "all")
+        self.combo_desktop_monitors.addItem("주 모니터만 (Primary)", "primary")
+        self.combo_desktop_monitors.addItem("서브 모니터만 (Sub)", "secondary")
+
+        primary = QApplication.primaryScreen()
+        screens = QApplication.screens()
+        for idx, scr in enumerate(screens):
+            g = scr.geometry()
+            dpr = scr.devicePixelRatio() or 1.0
+            pw = int(round(g.width() * dpr))
+            ph = int(round(g.height() * dpr))
+            role = "주" if scr == primary else "서브"
+            self.combo_desktop_monitors.addItem(f"모니터 {idx + 1} ({role} · {pw}×{ph})", f"screen:{idx}")
+
+        target_key = selected_key or "primary"
+        match_idx = self.combo_desktop_monitors.findData(target_key)
+        self.combo_desktop_monitors.setCurrentIndex(match_idx if match_idx >= 0 else 1)
+        self.combo_desktop_monitors.blockSignals(False)
+
+    def _get_selected_desktop_monitors(self) -> str:
+        data = self.combo_desktop_monitors.currentData()
+        return str(data) if data else "primary"
+
+    def _on_refresh_monitors_clicked(self):
+        current_key = self._get_selected_desktop_monitors()
+        if self.overlay:
+            self.overlay.refresh_screens()
+        if self.desktop_overlay and hasattr(self.desktop_overlay, "refresh_screens"):
+            self.desktop_overlay.refresh_screens()
+        self._populate_desktop_monitor_combo(selected_key=current_key)
+        self._apply_desktop_overlay_settings(save=True)
+
     def _get_selected_desktop_size(self) -> str:
         return "normal" if self.radio_desktop_size_normal.isChecked() else "mini"
 
@@ -877,6 +937,7 @@ class MainWindow(QMainWindow):
         edge = self._get_selected_desktop_edge()
         align = self._get_selected_desktop_align()
         size_mode = self._get_selected_desktop_size()
+        target_monitors = self._get_selected_desktop_monitors()
 
         self._update_align_labels(
             edge,
@@ -888,7 +949,7 @@ class MainWindow(QMainWindow):
         self.desktop_pos_preview.set_position(edge, align)
 
         if self.desktop_overlay:
-            self.desktop_overlay.configure(enabled, edge, align, size_mode, only_running)
+            self.desktop_overlay.configure(enabled, edge, align, size_mode, only_running, target_monitors)
 
         if save:
             self.cfg.set("desktop_overlay_enabled", enabled)
@@ -896,6 +957,7 @@ class MainWindow(QMainWindow):
             self.cfg.set("desktop_overlay_align", align)
             self.cfg.set("desktop_overlay_size", size_mode)
             self.cfg.set("desktop_overlay_only_running", only_running)
+            self.cfg.set("desktop_overlay_monitors", target_monitors)
             self.cfg.save()
 
     def _sync_overlays_timer_state(self, remaining: float, progress: float, state: str):
@@ -918,9 +980,10 @@ class MainWindow(QMainWindow):
             self.radio_overlap_restart.setChecked(True)
         self.timer.set_overlap_action(overlap)
 
-        # 윈도우 모니터 오버레이 설정 로드 (기본: 활성화, 상단 중앙, 미니 크기)
+        # 윈도우 모니터 오버레이 설정 로드 (기본: 활성화, 상단 중앙, 미니 크기, 주 모니터)
         self.chk_desktop_overlay_enabled.setChecked(bool(self.cfg.get("desktop_overlay_enabled", True)))
         self.chk_desktop_only_running.setChecked(bool(self.cfg.get("desktop_overlay_only_running", False)))
+        self._populate_desktop_monitor_combo(selected_key=self.cfg.get("desktop_overlay_monitors", "primary"))
 
         d_size = self.cfg.get("desktop_overlay_size", "mini")
         if d_size == "normal":
@@ -983,6 +1046,7 @@ class MainWindow(QMainWindow):
         self.cfg.set("desktop_overlay_align", self._get_selected_desktop_align())
         self.cfg.set("desktop_overlay_size", self._get_selected_desktop_size())
         self.cfg.set("desktop_overlay_only_running", self.chk_desktop_only_running.isChecked())
+        self.cfg.set("desktop_overlay_monitors", self._get_selected_desktop_monitors())
 
         self.cfg.set("border_enabled", self.chk_border_enabled.isChecked())
         self.cfg.set("border_color", self._current_color_hex)
