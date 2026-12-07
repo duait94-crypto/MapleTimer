@@ -14,11 +14,63 @@ from overlay import (
 )
 from timer_engine import TimerEngine
 from sound_manager import SoundManager
-from hotkey_manager import ReadOnlyHotkeyManager
+from hotkey_manager import ReadOnlyHotkeyManager, parse_hotkey_to_vk_groups, CAPTURE_VK_LIST
 from gui import MainWindow
 
 
+def run_hotkey_tests():
+    # Special / modifier keys
+    assert parse_hotkey_to_vk_groups("ctrl") == [(0xA2, 0xA3, 0x11)]
+    assert parse_hotkey_to_vk_groups("lctrl") == [(0xA2,)]
+    assert parse_hotkey_to_vk_groups("rctrl") == [(0xA3,)]
+    assert parse_hotkey_to_vk_groups("alt") == [(0xA4, 0xA5, 0x12)]
+    assert parse_hotkey_to_vk_groups("lalt") == [(0xA4,)]
+    assert parse_hotkey_to_vk_groups("ralt") == [(0xA5,)]
+    assert parse_hotkey_to_vk_groups("shift") == [(0xA0, 0xA1, 0x10)]
+    assert parse_hotkey_to_vk_groups("lshift") == [(0xA0,)]
+    assert parse_hotkey_to_vk_groups("rshift") == [(0xA1,)]
+    assert parse_hotkey_to_vk_groups("tab") == [(0x09,)]
+    assert parse_hotkey_to_vk_groups("capslock") == [(0x14,)]
+    assert parse_hotkey_to_vk_groups("backspace") == [(0x08,)]
+    assert parse_hotkey_to_vk_groups("delete") == [(0x2E,)]
+    assert parse_hotkey_to_vk_groups("home") == [(0x24,)]
+    assert parse_hotkey_to_vk_groups("end") == [(0x23,)]
+    assert parse_hotkey_to_vk_groups("pageup") == [(0x21,)]
+    assert parse_hotkey_to_vk_groups("pagedown") == [(0x22,)]
+    assert parse_hotkey_to_vk_groups("hangul") == [(0x15,)]
+    assert parse_hotkey_to_vk_groups("hanja") == [(0x19,)]
+    assert parse_hotkey_to_vk_groups("`") == [(0xC0,)]
+
+    # Full tenkey / numpad (0~9 + operators)
+    for i in range(10):
+        assert parse_hotkey_to_vk_groups(f"numpad{i}") == [(0x60 + i,)]
+        assert parse_hotkey_to_vk_groups(f"num{i}") == [(0x60 + i,)]
+        assert parse_hotkey_to_vk_groups(str(i)) == [(0x30 + i,)]
+    assert parse_hotkey_to_vk_groups("numpad*") == [(0x6A,)]
+    assert parse_hotkey_to_vk_groups("numpad+") == [(0x6B,)]
+    assert parse_hotkey_to_vk_groups("numpad-") == [(0x6D,)]
+    assert parse_hotkey_to_vk_groups("numpad.") == [(0x6E,)]
+    assert parse_hotkey_to_vk_groups("numpad/") == [(0x6F,)]
+
+    # Combo hotkeys
+    assert parse_hotkey_to_vk_groups("ctrl+q") == [(0xA2, 0xA3, 0x11), (0x51,)]
+    assert parse_hotkey_to_vk_groups("alt+numpad1") == [(0xA4, 0xA5, 0x12), (0x61,)]
+    assert parse_hotkey_to_vk_groups("shift+numpad+") == [(0xA0, 0xA1, 0x10), (0x6B,)]
+
+    # Capture list coverage check
+    captured_names = {name for _, name in CAPTURE_VK_LIST}
+    for req in (
+        "lctrl", "rctrl", "lalt", "ralt", "lshift", "rshift",
+        "tab", "capslock", "esc", "backspace", "delete", "home", "end",
+        "pageup", "pagedown", "numlock", "hangul", "hanja", "`",
+        "numpad0", "numpad1", "numpad5", "numpad9", "numpad+", "numpad-", "numpad*", "numpad/", "numpad.",
+    ):
+        assert req in captured_names, f"Missing from CAPTURE_VK_LIST: {req}"
+    print(f"Hotkey tests passed! ({len(CAPTURE_VK_LIST)} capturable keys)")
+
+
 def run_tests():
+    run_hotkey_tests()
     # 1. Verify no game-targeting or OpenProcess APIs exist in overlay.py
     overlay_src = open(r"C:\Users\dongh\.gemini\antigravity\scratch\MapleTimer\src\overlay.py", encoding="utf-8").read()
     for forbidden in ("OpenProcess", "EnumWindows", "MapleStoryClass", "maplestory.exe", "QueryFullProcessImageName"):

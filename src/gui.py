@@ -452,7 +452,7 @@ class MainWindow(QMainWindow):
         lbl_hk = QLabel("트리거 단축키:")
         lbl_hk.setStyleSheet("font-weight: 600;")
         self.edit_hotkey = QLineEdit()
-        self.edit_hotkey.setPlaceholderText("예: right, f1, 0, space, ctrl+q")
+        self.edit_hotkey.setPlaceholderText("예: ctrl, alt, shift, tab, capslock, numpad0~9, numpad+, ctrl+q")
         self.btn_record_hotkey = QPushButton("⌨️ 키 감지 등록")
         self.btn_record_hotkey.setObjectName("recordBtn")
         hk_input_row.addWidget(lbl_hk)
@@ -1005,6 +1005,7 @@ class MainWindow(QMainWindow):
 
     @pyqtSlot()
     def _on_record_clicked(self):
+        self.btn_record_hotkey.clearFocus()
         self.btn_record_hotkey.setText("⌨️ 원하는 키를 누르세요...")
         self.btn_record_hotkey.setStyleSheet("background-color: #b45309; border-color: #f59e0b; color: white;")
         self.hk.start_recording()
